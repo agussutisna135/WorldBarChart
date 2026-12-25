@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generator Video - Pekerja Asing di Jepang (2016–2026)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #121212;
+      color: #fff;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      min-height: 100vh;
+    }
+    .controls {
+      background: #1f1f1f;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      max-width: 540px;
+      width: 100%;
+    }
+    .controls label { font-size: 13px; color: #ccc; }
+    .controls input, .controls select {
+      background: #2b2b2b;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    button {
+      background: #ffcc00;
+      color: #111;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: 0.2s;
+    }
+    button:hover { background: #ffe066; }
+    button:disabled { background: #555; color: #999; cursor: not-allowed; }
+    #status {
+      width: 100%;
+      text-align: center;
+      font-size: 13px;
+      color: #4ade80;
+      margin-top: 4px;
+    }
+    canvas {
+      width: 360px;
+      height: 640px;
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.65);
+      background: #ececec;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="controls">
+    <div>
+      <label>Durasi:</label>
+      <select id="durationSelect">
+        <option value="25">25 Detik (Cepat)</option>
+        <option value="40" selected>40 Detik (Ideal Shorts)</option>
+        <option value="60">60 Detik (Santai)</option>
+      </select>
+    </div>
+    <div>
+      <label>Watermark:</label>
+      <input type="text" id="brandInput" placeholder="Opsional (misal: @ChannelAnda)" />
+    </div>
+    <button id="playBtn">▶ Putar Ulang</button>
+    <button id="recordBtn">⏺ Rekam & Unduh Video</button>
+    <div id="status">Siap diputar atau direkam (Resolusi HD 1080×1920)</div>
+  </div>
+
+  <canvas id="raceCanvas" width="1080" height="1920"></canvas>
+
+  <script>
+    const canvas = document.getElementById('raceCanvas');
+    const ctx = canvas.getContext('2d');
+    const playBtn = document.getElementById('playBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const durationSelect = document.getElementById('durationSelect');
+    const brandInput = document.getElementById('brandInput');
+    const statusEl = document.getElementById('status');
+
+    const years = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+
+    const countries = [
+      { name: "Vietnam",     code: "VN", color: "#da251d", values: [172018, 240259, 316840, 401326, 443998, 453344, 462384, 518364, 570708, 605906, 645000] },
+      { name: "China",       code: "CN", color: "#de2910", values: [344658, 372263, 389117, 418327, 419431, 397084, 385848, 397918, 408805, 431949, 452000] },
+      { name: "Philippines", code: "PH", color: "#0038a8", values: [127518, 146798, 164006, 179685, 184750, 191083, 206050, 226846, 245565, 260869, 278000] },
+      { name: "Nepal",       code: "NP", color: "#dc143c", values: [52770,  69111,  81562,  91770,  99628,  98260,  118196, 145587, 187657, 235874, 285000] },
+      { name: "Indonesia",   code: "ID", color: "#ce1126", values: [27747,  34159,  41586,  51337,  53395,  52810,  77889,  121507, 169539, 228118, 295000] },
+      { name: "Myanmar",     code: "MM", color: "#fecb00", values: [18000,  21000,  25000,  29000,  32000,  34501,  47498,  71188,  114618, 163311, 218000] },
+      { name: "Brazil",      code: "BR", color: "#009c3b", values: [106597, 117299, 127392, 135455, 131112, 134977, 135167, 137132, 136173, 134645, 133500] },
+      { name: "South Korea", code: "KR", color: "#0047a0", values: [48121,  55926,  62516,  69191,  68897,  67638,  67335,  71454,  75003,  80193,  85000] },
+      { name: "Sri Lanka",   code: "LK", color: "#8d153a", values: [14000,  18000,  22000,  25000,  26500,  27000,  30000,  34000,  39100,  50427,  62000] },
+      { name: "Thailand",    code: "TH", color: "#2d2a4a", values: [24000,  27500,  30500,  33000,  33500,  34000,  35500,  38000,  39800,  41468,  43200] },
+      { name: "USA",         code: "US", color: "#3c3b6e", values: [29000,  30000,  31000,  32000,  31500,  31000,  32000,  33500,  34400,  35007,  35800] },
+      { name: "India",       code: "IN", color: "#ff9933", values: [16000,  18500,  20500,  22500,  23000,  23500,  25000,  27000,  28450,  31636,  35000] },
+      { name: "Peru",        code: "PE", color: "#d91023", values: [27500,  28500,  29500,  30500,  30000,  30500,  31000,  31200,  31570,  31448,  31300] },
+      { name: "UK",          code: "GB", color: "#012169", values: [10500,  11000,  11500,  12000,  11800,  11500,  12000,  12500,  13020,  13399,  13800] }
+    ];
+
+    function drawMiniFlag(code, x, y, w, h) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+
+      if (code === "VN") {
+        ctx.fillStyle = "#da251d"; ctx.fillRect(x, y, w, h);
+        drawStar(x + w/2, y + h/2, 5, h*0.32, h*0.13, "#ffff00");
+      } else if (code === "CN") {
+        ctx.fillStyle = "#de2910"; ctx.fillRect(x, y, w, h);
+        drawStar(x + w*0.25, y + h*0.32, 5, h*0.22, h*0.09, "#ffde00");
+      } else if (code === "PH") {
+        ctx.fillStyle = "#0038a8"; ctx.fillRect(x, y, w, h/2);
+        ctx.fillStyle = "#ce1126"; ctx.fillRect(x, y + h/2, w, h/2);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w*0.42, y + h/2); ctx.lineTo(x, y + h); ctx.fill();
+        ctx.fillStyle = "#fcd116";
+        ctx.beginPath(); ctx.arc(x + w*0.15, y + h/2, h*0.14, 0, Math.PI*2); ctx.fill();
+      } else if (code === "ID") {
+        ctx.fillStyle = "#ce1126"; ctx.fillRect(x, y, w, h/2);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y + h/2, w, h/2);
+      } else if (code === "NP") {
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#dc143c";
+        ctx.beginPath();
+        ctx.moveTo(x+4, y+2); ctx.lineTo(x+w*0.75, y+h*0.48); ctx.lineTo(x+w*0.35, y+h*0.48);
+        ctx.lineTo(x+w*0.82, y+h-2); ctx.lineTo(x+4, y+h-2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#003893"; ctx.lineWidth = 3; ctx.stroke();
+      } else if (code === "MM") {
+        ctx.fillStyle = "#fecb00"; ctx.fillRect(x, y, w, h/3);
+        ctx.fillStyle = "#34b233"; ctx.fillRect(x, y + h/3, w, h/3);
+        ctx.fillStyle = "#ea2839"; ctx.fillRect(x, y + 2*h/3, w, h/3);
+        drawStar(x + w/2, y + h/2, 5, h*0.32, h*0.13, "#ffffff");
+      } else if (code === "BR") {
+        ctx.fillStyle = "#009c3b"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#ffdf00";
+        ctx.beginPath(); ctx.moveTo(x+w/2, y+4); ctx.lineTo(x+w-4, y+h/2); ctx.lineTo(x+w/2, y+h-4); ctx.lineTo(x+4, y+h/2); ctx.fill();
+        ctx.fillStyle = "#002776";
+        ctx.beginPath(); ctx.arc(x+w/2, y+h/2, h*0.24, 0, Math.PI*2); ctx.fill();
+      } else if (code === "KR") {
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#cd2e3a";
+        ctx.beginPath(); ctx.arc(x+w/2, y+h/2, h*0.26, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#0047a0";
+        ctx.beginPath(); ctx.arc(x+w/2, y+h/2, h*0.26, 0, Math.PI); ctx.fill();
+      } else if (code === "LK") {
+        ctx.fillStyle = "#ffbe29"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#00534e"; ctx.fillRect(x+4, y+4, w*0.15, h-8);
+        ctx.fillStyle = "#eb7400"; ctx.fillRect(x+4+w*0.15, y+4, w*0.15, h-8);
+        ctx.fillStyle = "#8d153a"; ctx.fillRect(x+4+w*0.32, y+4, w*0.62, h-8);
+      } else if (code === "TH") {
+        ctx.fillStyle = "#a51931"; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = "#f4f5f8"; ctx.fillRect(x, y+h*0.18, w, h*0.64);
+        ctx.fillStyle = "#2d2a4a"; ctx.fillRect(x, y+h*0.34, w, h*0.32);
+      } else if (code === "US") {
+        for (let i = 0; i < 7; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "#b22234" : "#ffffff";
+          ctx.fillRect(x, y + (i*h/7), w, h/7);
+        }
+        ctx.fillStyle = "#3c3b6e"; ctx.fillRect(x, y, w*0.45, h*0.55);
+      } else if (code === "IN") {
+        ctx.fillStyle = "#ff9933"; ctx.fillRect(x, y, w, h/3);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y+h/3, w, h/3);
+        ctx.fillStyle = "#138808"; ctx.fillRect(x, y+2*h/3, w, h/3);
+        ctx.strokeStyle = "#000080"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x+w/2, y+h/2, h*0.13, 0, Math.PI*2); ctx.stroke();
+      } else if (code === "PE") {
+        ctx.fillStyle = "#d91023"; ctx.fillRect(x, y, w/3, h);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x+w/3, y, w/3, h);
+        ctx.fillStyle = "#d91023"; ctx.fillRect(x+2*w/3, y, w/3, h);
+      } else if (code === "GB") {
+        ctx.fillStyle = "#012169"; ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x+w, y+h); ctx.moveTo(x+w, y); ctx.lineTo(x, y+h); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(x+w*0.4, y, w*0.2, h); ctx.fillRect(x, y+h*0.36, w, h*0.28);
+        ctx.fillStyle = "#c8102e"; ctx.fillRect(x+w*0.44, y, w*0.12, h); ctx.fillRect(x, y+h*0.42, w, h*0.16);
+      }
+      ctx.restore();
+      ctx.strokeStyle = "#bbb";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, w, h);
+    }
+
+    function drawStar(cx, cy, spikes, outerR, innerR, color) {
+      let rot = Math.PI / 2 * 3;
+      let step = Math.PI / spikes;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function drawJapanFlagBig(cx, cy, w, h, time) {
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.22)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+
+      const slices = 36;
+      const sliceW = w / slices;
+      for (let i = 0; i < slices; i++) {
+        const wave = Math.sin(i * 0.22 - time * 5) * (i * 0.35);
+        const sx = cx + i * sliceW;
+        const sy = cy + wave;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx, sy, sliceW + 1, h);
+      }
+      ctx.shadowColor = "transparent";
+
+      const circleCenterX = cx + w * 0.5;
+      const circleCenterY = cy + h * 0.5 + Math.sin(18 * 0.22 - time * 5) * (18 * 0.35);
+      ctx.fillStyle = "#bc002d";
+      ctx.beginPath();
+      ctx.arc(circleCenterX, circleCenterY, h * 0.29, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(0,0,0,0.12)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= slices; i++) {
+        const wave = Math.sin(i * 0.22 - time * 5) * (i * 0.35);
+        if (i === 0) ctx.moveTo(cx, cy + wave);
+        else ctx.lineTo(cx + i * sliceW, cy + wave);
+      }
+      for (let i = slices; i >= 0; i--) {
+        const wave = Math.sin(i * 0.22 - time * 5) * (i * 0.35);
+        ctx.lineTo(cx + i * sliceW, cy + h + wave);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    let animId = null;
+    let startTime = null;
+    let yPositions = {};
+
+    function formatNumber(num) {
+      return Math.round(num).toLocaleString('en-US');
+    }
+
+    function renderFrame(progress, elapsedSec) {
+      const W = canvas.width;
+      const H = canvas.height;
+
+      ctx.fillStyle = "#efefef";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.font = "900 132px 'Arial Black', Impact, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 18;
+      ctx.strokeStyle = "#111111";
+      ctx.strokeText("Japan", W / 2, 165);
+      ctx.fillStyle = "#ffde17";
+      ctx.fillText("Japan", W / 2, 165);
+      ctx.restore();
+
+      ctx.fillStyle = "#111111";
+      ctx.font = "700 32px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Foreign Workers in Japan by Nationality 2016–2026", W / 2, 222);
+
+      const brand = brandInput.value.trim();
+      if (brand) {
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.font = "700 28px Arial, sans-serif";
+        ctx.fillText(brand, W / 2, 265);
+      }
+
+      const totalIntervals = years.length - 1;
+      const exactIdx = Math.min(progress * totalIntervals, totalIntervals);
+      const idx0 = Math.floor(exactIdx);
+      const idx1 = Math.min(idx0 + 1, totalIntervals);
+      const t = exactIdx - idx0;
+      const currentYear = Math.round(years[idx0] + (years[idx1] - years[idx0]) * t);
+
+      const currentData = countries.map(c => {
+        const val = c.values[idx0] + (c.values[idx1] - c.values[idx0]) * t;
+        return { ...c, currentVal: val };
+      });
+
+      currentData.sort((a, b) => b.currentVal - a.currentVal);
+      const topList = currentData.slice(0, 14);
+      const maxVal = topList[0].currentVal;
+
+      const startY = 305;
+      const rowHeight = 96;
+      const barStartX = 285;
+      const maxBarWidth = 530;
+
+      ctx.strokeStyle = "#dcdcdc";
+      ctx.lineWidth = 2;
+      [0.25, 0.5, 0.75, 1.0].forEach(ratio => {
+        const gx = barStartX + maxBarWidth * ratio;
+        ctx.beginPath();
+        ctx.moveTo(gx, startY - 10);
+        ctx.lineTo(gx, startY + 14 * rowHeight);
+        ctx.stroke();
+      });
+
+      topList.forEach((item, rank) => {
+        const targetY = startY + rank * rowHeight;
+        if (yPositions[item.name] === undefined) {
+          yPositions[item.name] = targetY;
+        } else {
+          yPositions[item.name] += (targetY - yPositions[item.name]) * 0.22;
+        }
+        const y = yPositions[item.name];
+        const barW = Math.max(8, (item.currentVal / maxVal) * maxBarWidth);
+
+        ctx.fillStyle = "#222222";
+        ctx.font = "700 31px Arial, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(item.name, barStartX - 18, y + 48);
+
+        ctx.fillStyle = item.color;
+        ctx.fillRect(barStartX, y + 10, barW, 56);
+
+        const flagX = barStartX + barW + 10;
+        drawMiniFlag(item.code, flagX, y + 13, 68, 48);
+
+        ctx.fillStyle = "#111111";
+        ctx.font = "800 31px Arial, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(formatNumber(item.currentVal), flagX + 80, y + 48);
+      });
+
+      drawJapanFlagBig(630, 1290, 380, 250, elapsedSec);
+
+      ctx.fillStyle = "#111111";
+      ctx.font = "900 128px 'Arial Black', Impact, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(currentYear.toString(), 820, 1690);
+
+      const tlY = 1790;
+      const tlLeft = 75;
+      const tlRight = W - 75;
+      ctx.strokeStyle = "#888";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(tlLeft, tlY);
+      ctx.lineTo(tlRight, tlY);
+      ctx.stroke();
+
+      years.forEach((yr, i) => {
+        const tx = tlLeft + (i / totalIntervals) * (tlRight - tlLeft);
+        ctx.fillStyle = yr <= currentYear ? "#111" : "#777";
+        ctx.font = yr === currentYear ? "900 26px Arial" : "600 24px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(yr.toString(), tx, tlY + 42);
+
+        ctx.beginPath();
+        ctx.arc(tx, tlY, yr === currentYear ? 9 : 5, 0, Math.PI * 2);
+        ctx.fillStyle = yr <= currentYear ? "#bc002d" : "#888";
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#555";
+      ctx.font = "600 22px Arial, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Source: MHLW Japan (2016–2025) & 2026 Projection", 75, 1880);
+    }
+
+    function startAnimation(isRecording = false) {
+      if (animId) cancelAnimationFrame(animId);
+      yPositions = {};
+      startTime = null;
+      const durationMs = parseInt(durationSelect.value, 10) * 1000;
+      const holdEndMs = 2500;
+
+      let mediaRecorder = null;
+      let chunks = [];
+
+      if (isRecording) {
+        const stream = canvas.captureStream(60);
+        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+          ? 'video/webm;codecs=vp9'
+          : 'video/webm';
+        mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8000000 });
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Ranking-Pekerja-Asing-Jepang-2016-2026.webm`;
+          a.click();
+          URL.revokeObjectURL(url);
+          statusEl.textContent = "✅ Selesai! Video berhasil diunduh.";
+          recordBtn.disabled = false;
+          playBtn.disabled = false;
+        };
+        mediaRecorder.start();
+        recordBtn.disabled = true;
+        playBtn.disabled = true;
+        statusEl.textContent = "🔴 Sedang merekam... Jangan tutup tab sampai selesai.";
+      } else {
+        statusEl.textContent = "▶ Memutar pratinjau animasi...";
+      }
+
+      function step(timestamp) {
+        if (!startTime) startTime = timestamp;
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / durationMs, 1);
+
+        renderFrame(progress, elapsed / 1000);
+
+        if (elapsed < durationMs + holdEndMs) {
+          animId = requestAnimationFrame(step);
+        } else {
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+          } else {
+            statusEl.textContent = "Pratinjau selesai. Klik 'Rekam & Unduh Video' untuk menyimpan.";
+          }
+        }
+      }
+
+      animId = requestAnimationFrame(step);
+    }
+
+    playBtn.addEventListener('click', () => startAnimation(false));
+    recordBtn.addEventListener('click', () => startAnimation(true));
+
+    startAnimation(false);
+  </script>
+</body>
+</html>
